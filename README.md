@@ -68,6 +68,11 @@ powershell -ExecutionPolicy Bypass -File .\build-all.ps1
 
 Supports `Vanilla`, `Fabric`, `Forge`, and `NeoForge`, Modrinth API v2 catalog & 1-click mod updates, `.mrpack`/`.zip` import-export, drag-and-drop, Java auto-detection & Temurin downloads (8/16/17/21/25), offline profiles (up to 5), `RU / EN` toggle, system tray, and bundled **OpenOptimize** (`Fabric` 1.21.1–26.3 & `NeoForge` 1.21.1).
 
+## Участники
+
+- **Parfnx** — автор проекта и владелец репозитория
+- **Gemini** ([`@gemini-code-assist`](https://github.com/gemini-code-assist) / Google Antigravity) — соавтор реализации
+
 ## Лицензии
 
 - Код **OpenLauncher** (`crates/`, `shared-web/`, `docs/`, `build-all.ps1`) — **MIT License** (см. [LICENSE](LICENSE)).
