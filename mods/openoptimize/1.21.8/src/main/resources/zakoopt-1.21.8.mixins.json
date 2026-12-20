@@ -1,0 +1,29 @@
+{
+	"required": true,
+	"package": "zako.opt.mixin",
+	"plugin": "zako.opt.MixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"block.AbstractSignRendererInvoker",
+		"block.SignTextArmMixin",
+		"block.SignTextBakeMixin",
+		"block.SignTextChangeMixin",
+		"block.SodiumSignMeshMixin",
+		"block.SignTextDrawMixin",
+		"gl.CompositeRenderTypeAccessor",
+		"block.SignTextStableMixin",
+		"DebugScreenOverlayMixin",
+		"block.AbstractSignRendererMixin",
+		"block.BlockEntityRenderDispatcherMixin",
+		"block.ChestRendererMixin",
+		"block.SpawnerRendererMixin",
+		"entity.EntitySortMixin",
+		"entity.LevelRendererOutlineMixin",
+		"gl.RenderSystemMixin",
+		"hud.GameRendererHudMixin",
+		"particle.ParticleEngineLodMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "zako.opt.mixin",
+	"plugin": "zako.opt.MixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"entity.GuiRendererEntityMixin",
+		"gl.GlStateManagerMixin",
+		"gl.LevelRendererScaleAccessor",
+		"gl.RenderTargetAccessor",
+		"hud.RenderTargetHudMixin",
+		"text.FontManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

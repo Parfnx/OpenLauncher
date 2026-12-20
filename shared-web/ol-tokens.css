@@ -1,0 +1,53 @@
+/* OpenLauncher Design Tokens */
+:root {
+  /* Core Palette */
+  --ol-canvas: #080808;
+  --ol-surface: #151515;
+  --ol-elevated: #202020;
+  --ol-line: #393939;
+  --ol-control: #737373;
+  --ol-text: #F3F3F1;
+  --ol-muted: #A8A8A8;
+  --ol-paper: #F1F1EE;
+  --ol-ink: #151515;
+  --ol-paper-muted: #4D4D4D;
+  --ol-accent: #8CE5E7;
+
+  /* Text Hierarchy */
+  --ol-label: #bcbcbc;
+  --ol-prose: #d6d6d2;
+  --ol-card-body: #d3d3d0;
+  --ol-counter: #c9c9c9;
+  --ol-subtext: #c7c7c7;
+  --ol-code: #e1e1dd;
+
+  /* Spacing */
+  --ol-space-4: 4px;
+  --ol-space-8: 8px;
+  --ol-space-12: 12px;
+  --ol-space-16: 16px;
+  --ol-space-24: 24px;
+  --ol-space-32: 32px;
+  --ol-space-48: 48px;
+
+  /* Radii */
+  --ol-radius-card: 18px;
+  --ol-radius-panel: 24px;
+  --ol-radius-btn: 14px;
+  --ol-radius-input: 13px;
+  --ol-radius-pill: 999px;
+
+  /* Typography */
+  --ol-font-display: "Manrope", sans-serif;
+  --ol-font-condensed: "Oswald", sans-serif;
+  --ol-font-body: "Golos Text", sans-serif;
+  --ol-font-mono: ui-monospace, Consolas, monospace;
+
+  /* Motion */
+  --ol-motion-fast: 160ms;
+  --ol-motion-normal: 320ms;
+  --ol-ease: cubic-bezier(.22, 1, .36, 1);
+  --ol-ease-panel: cubic-bezier(.23, 1, .32, 1);
+  --ol-ease-letters: cubic-bezier(.18, 1, .32, 1);
+  --ol-ease-orbit: cubic-bezier(.44, .02, .56, .98);
+}

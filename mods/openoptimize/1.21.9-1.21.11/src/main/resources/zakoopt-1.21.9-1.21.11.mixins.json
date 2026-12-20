@@ -1,0 +1,42 @@
+{
+	"required": true,
+	"package": "zako.opt.mixin",
+	"plugin": "zako.opt.MixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"block.AbstractSignRendererInvoker",
+		"block.SignTextDrawMixin",
+		"block.SignTextChangeMixin",
+		"block.SignTextBakeMixin",
+		"gl.RenderSystemMixin",
+		"block.SignTextStableMixin",
+		"gl.MinecraftTimerMixin",
+		"block.BlockEntityRenderStateMixin",
+		"block.BlockFeatureRendererMixin",
+		"block.ChestRendererInvoker",
+		"block.PistonHeadRendererMixin",
+		"block.PistonMovingStateMixin",
+		"entity.EntityLightProbeMixin",
+		"entity.ItemLayerAccessor",
+		"entity.ItemStackRenderStateMixin",
+		"entity.LevelRendererOutlineMixin",
+		"entity.SubmitNodeStorageMixin",
+		"entity.CustomSubmitPosePoolMixin",
+		"entity.ItemQuadListMixin",
+		"entity.ItemTransformRotationMixin",
+		"entity.NameTagSortMixin",
+		"particle.QuadParticleRenderStateMixin",
+		"particle.QuadParticleStorageInvoker",
+		"block.AbstractSignRendererMixin",
+		"entity.ModelFeatureRendererInvoker",
+		"entity.ModelFeatureRendererMixin",
+		"entity.ModelStorageAccessor",
+		"hud.GameRendererHudMixin",
+		"hud.GuiItemStatePoolMixin",
+		"hud.ItemStatePoolFrameMixin",
+		"hud.TrackingItemStateAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

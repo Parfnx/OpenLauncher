@@ -1,0 +1,39 @@
+{
+	"required": true,
+	"package": "zako.opt.mixin",
+	"plugin": "zako.opt.MixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"block.BlockEntityRenderDispatcherCullMixin",
+		"block.BlockEntityRenderDispatcherCullWrapMixin",
+		"block.BlockEntityRenderDispatcherMixin",
+		"block.BlockEntityRenderStatePoolMixin",
+		"block.ChestRendererMixin",
+		"block.SignTextWidthMixin",
+		"block.SignTextWidthsMixin",
+		"entity.AvatarLodMixin",
+		"entity.EntityRenderStatePoolMixin",
+		"entity.EntityRenderStateOwnerMixin",
+		"entity.EntityRendererByStateMixin",
+		"entity.EntityRendererStateOwnerMixin",
+		"entity.CrossbowChargeMixin",
+		"entity.EntityTurnsMixin",
+		"entity.HeldItemTurnsMixin",
+		"entity.ModelResetPoseMixin",
+		"entity.EntityCullBoxMixin",
+		"entity.EntityRendererCullBoxMixin",
+		"entity.PosePoolFrameMixin",
+		"entity.SubmitPosePoolMixin",
+		"entity.DisplayOrientationMixin",
+		"entity.ModelPartAccessor",
+		"DebugScreenEntriesMixin",
+		"block.SpawnerRendererMixin",
+		"entity.LivingEntityLodMixin",
+		"particle.ParticleRotationMixin",
+		"particle.QuadParticleGroupMixin",
+		"particle.QuadParticleRenderStateAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

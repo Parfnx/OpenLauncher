@@ -1,0 +1,22 @@
+# Rust & Trunk build outputs
+/target/
+crates/*/target/
+crates/*/dist/
+/dist/
+.trunk-lock
+
+# OpenOptimize (Gradle) build caches & outputs
+mods/openoptimize/.gradle/
+mods/openoptimize/build/
+mods/openoptimize/**/build/
+mods/openoptimize/reports/
+mods/openoptimize/charts/
+mods/openoptimize/tools/
+mods/openoptimize/release/
+
+# OS / IDE / logs
+.vscode/
+.idea/
+*.log
+*.DS_Store
+Thumbs.db

@@ -1,0 +1,35 @@
+package zako.opt.mixin.hud;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.render.GuiRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import zako.opt.hud.HudCache;
+import zako.opt.hud.GuiItemRefresh;
+
+@Mixin(GuiRenderer.class)
+public class GuiRendererMixin {
+	@Inject(method = "prepareItemElements", at = @At("HEAD"))
+	private void zakoopt$decideRefresh(CallbackInfo ci) {
+		GuiItemRefresh.decide();
+	}
+
+	// ordinal 0 = the cache-hit check; ordinal 1 only decides whether to reuse the atlas slot
+	@ModifyExpressionValue(method = "method_71055", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/item/TrackingItemStackRenderState;isAnimated()Z", ordinal = 0))
+	private boolean zakoopt$throttleAnimated(boolean animated) {
+		return animated && GuiItemRefresh.refresh();
+	}
+
+	@WrapOperation(method = "draw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getMainRenderTarget()Lcom/mojang/blaze3d/pipeline/RenderTarget;"))
+	private RenderTarget zakoopt$hudTarget(Minecraft minecraft, Operation<RenderTarget> original) {
+		RenderTarget requested = original.call(minecraft);
+		RenderTarget target = HudCache.drawTarget(requested);
+		return target != null ? target : requested;
+	}
+}

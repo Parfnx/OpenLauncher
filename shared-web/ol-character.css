@@ -1,0 +1,94 @@
+/* OpenLauncher Lightweight 2.5D / 3D Character Mascot */
+
+.ol-mascot-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  overflow: hidden;
+  --px: 4.8px;
+}
+.ol-mascot-stage[hidden] { display: none !important; }
+
+.ol-mascot-actor {
+  position: absolute;
+  bottom: 16px;
+  left: 0;
+  width: calc(var(--px) * 16);
+  height: calc(var(--px) * 34);
+  perspective: 900px;
+  will-change: transform;
+  transform: translate3d(-200px, 0, 0);
+}
+
+.ol-mascot-shadow {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: calc(var(--px) * 13);
+  height: calc(var(--px) * 3.6);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / .68), transparent 72%);
+}
+
+.ol-mascot-name {
+  position: absolute;
+  top: calc(var(--px) * -5.4);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgb(8 8 10 / .74);
+  border: 1px solid rgb(255 255 255 / .18);
+  color: #f3f3f1;
+  font: 600 10.5px/1.2 var(--ol-font-body, sans-serif);
+  white-space: nowrap;
+}
+.ol-mascot-active-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8ce5e7;
+}
+
+.ol-rig {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.ol-box {
+  position: absolute;
+  transform-style: preserve-3d;
+  left: 0;
+  top: 0;
+}
+.ol-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+}
+
+.ol-pivot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ol-mascot-stage { display: none !important; }
+}

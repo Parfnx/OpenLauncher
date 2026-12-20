@@ -1,0 +1,248 @@
+{
+  "nodes": [
+    {
+      "id": "1000000000000001",
+      "type": "group",
+      "x": 0,
+      "y": -120,
+      "width": 900,
+      "height": 380,
+      "label": "Workspace & Core (Rust)",
+      "color": "5"
+    },
+    {
+      "id": "1000000000000002",
+      "type": "group",
+      "x": 960,
+      "y": -120,
+      "width": 520,
+      "height": 380,
+      "label": "UI (Leptos WASM) & Design",
+      "color": "4"
+    },
+    {
+      "id": "1000000000000003",
+      "type": "group",
+      "x": 0,
+      "y": 320,
+      "width": 900,
+      "height": 360,
+      "label": "APIs, Content & Hybrid Storage",
+      "color": "6"
+    },
+    {
+      "id": "1000000000000004",
+      "type": "group",
+      "x": 960,
+      "y": 320,
+      "width": 520,
+      "height": 360,
+      "label": "Java, Tray & Installer",
+      "color": "2"
+    },
+    {
+      "id": "1000000000000005",
+      "type": "group",
+      "x": 0,
+      "y": 740,
+      "width": 1480,
+      "height": 340,
+      "label": "Locked Decisions & Security",
+      "color": "3"
+    },
+    {
+      "id": "2000000000000001",
+      "type": "file",
+      "x": 440,
+      "y": -420,
+      "width": 400,
+      "height": 220,
+      "file": "00 Index.md",
+      "color": "5"
+    },
+    {
+      "id": "200000000000000a",
+      "type": "text",
+      "x": 900,
+      "y": -420,
+      "width": 440,
+      "height": 220,
+      "text": "# Locked Scope (v1)\n\n- Tauri v2 + **Leptos CSR (WASM)**\n- Windows 10/11 · Vanilla / Forge / Fabric\n- Up to **5** offline accounts (UUID v3)\n- **Modrinth v2** inside launcher (+ embedded WebView2)\n- Installed tracking (`Установлено` muted button)\n- Dependencies (`Скачать` + `Скачать все`)\n- **Java 8/16/17/21/25** (MC `26.x+`)\n- **OpenLauncher-Setup** (auto-closes in 3s)"
+    },
+    {
+      "id": "2000000000000002",
+      "type": "file",
+      "x": 40,
+      "y": -60,
+      "width": 390,
+      "height": 280,
+      "file": "Architecture.md"
+    },
+    {
+      "id": "2000000000000008",
+      "type": "text",
+      "x": 470,
+      "y": -60,
+      "width": 390,
+      "height": 280,
+      "text": "# Crates\n\n- `crates/core` (`ol-core`): config, downloader, java, meta, instances, launch, api\n- `crates/app` (`OpenLauncher`): Tauri v2, tray, WebView2 fallback, IPC\n- `crates/ui` (`ol-ui`): Leptos WASM (Home / Versions / Mods / Settings)\n- `crates/installer` (`OpenLauncher-Setup`): Tauri v2 setup\n- `crates/installer-ui`: matching glass wizard"
+    },
+    {
+      "id": "2000000000000003",
+      "type": "file",
+      "x": 1000,
+      "y": -60,
+      "width": 440,
+      "height": 280,
+      "file": "Design System.md"
+    },
+    {
+      "id": "2000000000000004",
+      "type": "file",
+      "x": 40,
+      "y": 380,
+      "width": 390,
+      "height": 260,
+      "file": "API Integrations.md"
+    },
+    {
+      "id": "2000000000000009",
+      "type": "text",
+      "x": 470,
+      "y": 380,
+      "width": 390,
+      "height": 260,
+      "text": "# Hybrid Data Layout\n\n- `shared/assets`, `shared/libraries`, `shared/versions` (deduplicated)\n- `shared/runtimes/temurin-*` (auto Java)\n- `instances/<slug>/`: `instance.json`, `mods/`, `resourcepacks/`, `saves/`, `config/`, `logs/`\n- One-click open `Папка` / `Логи` per build"
+    },
+    {
+      "id": "2000000000000005",
+      "type": "file",
+      "x": 1000,
+      "y": 380,
+      "width": 440,
+      "height": 260,
+      "file": "Java Scanner.md"
+    },
+    {
+      "id": "2000000000000006",
+      "type": "file",
+      "x": 40,
+      "y": 800,
+      "width": 450,
+      "height": 240,
+      "file": "Accounts & Security.md"
+    },
+    {
+      "id": "2000000000000007",
+      "type": "file",
+      "x": 540,
+      "y": 800,
+      "width": 900,
+      "height": 240,
+      "file": "Decisions & Open Questions.md",
+      "color": "4"
+    },
+    {
+      "id": "200000000000000b",
+      "type": "file",
+      "x": 0,
+      "y": 1140,
+      "width": 680,
+      "height": 240,
+      "file": "Optimize.md",
+      "color": "5"
+    }
+  ],
+  "edges": [
+    {
+      "id": "3000000000000001",
+      "fromNode": "2000000000000001",
+      "fromSide": "bottom",
+      "toNode": "2000000000000002",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "layout"
+    },
+    {
+      "id": "3000000000000002",
+      "fromNode": "2000000000000001",
+      "fromSide": "bottom",
+      "toNode": "2000000000000003",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "tokens --ol-*"
+    },
+    {
+      "id": "3000000000000003",
+      "fromNode": "2000000000000002",
+      "fromSide": "right",
+      "toNode": "2000000000000008",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "crates"
+    },
+    {
+      "id": "3000000000000004",
+      "fromNode": "2000000000000008",
+      "fromSide": "bottom",
+      "toNode": "2000000000000004",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "Modrinth/Meta"
+    },
+    {
+      "id": "3000000000000005",
+      "fromNode": "2000000000000004",
+      "fromSide": "right",
+      "toNode": "2000000000000009",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "installs to"
+    },
+    {
+      "id": "3000000000000006",
+      "fromNode": "2000000000000008",
+      "fromSide": "bottom",
+      "toNode": "2000000000000005",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "auto-scan"
+    },
+    {
+      "id": "3000000000000007",
+      "fromNode": "2000000000000009",
+      "fromSide": "right",
+      "toNode": "2000000000000005",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "Temurin JRE"
+    },
+    {
+      "id": "3000000000000008",
+      "fromNode": "2000000000000007",
+      "fromSide": "top",
+      "toNode": "2000000000000002",
+      "toSide": "bottom",
+      "toEnd": "arrow",
+      "label": "ADR-001..008"
+    },
+    {
+      "id": "3000000000000009",
+      "fromNode": "2000000000000006",
+      "fromSide": "right",
+      "toNode": "2000000000000007",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "rules"
+    },
+    {
+      "id": "300000000000000a",
+      "fromNode": "2000000000000007",
+      "fromSide": "bottom",
+      "toNode": "200000000000000b",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "ADR-014"
+    }
+  ]
+}
