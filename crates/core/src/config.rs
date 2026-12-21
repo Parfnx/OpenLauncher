@@ -67,6 +67,19 @@ pub struct LauncherConfig {
     pub lang: String,
     #[serde(default = "default_true")]
     pub auto_apply_openoptimize: bool,
+    #[serde(default = "default_true")]
+    pub discord_rpc_enabled: bool,
+    #[serde(default)]
+    pub discord_app_id: String,
+    #[serde(default = "default_rpc_image_url")]
+    pub discord_rpc_image_url: String,
+}
+
+pub const DEFAULT_DISCORD_RPC_IMAGE_URL: &str =
+    "https://raw.githubusercontent.com/Parfnx/OpenLauncher/main/assets/rpc/openlauncher-spin.gif";
+
+fn default_rpc_image_url() -> String {
+    DEFAULT_DISCORD_RPC_IMAGE_URL.to_string()
 }
 
 fn default_lang() -> String {
@@ -91,6 +104,9 @@ impl LauncherConfig {
             show_mascot: true,
             lang: default_lang(),
             auto_apply_openoptimize: true,
+            discord_rpc_enabled: true,
+            discord_app_id: String::new(),
+            discord_rpc_image_url: default_rpc_image_url(),
         }
     }
 

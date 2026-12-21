@@ -1,5 +1,6 @@
 pub mod api;
 pub mod config;
+pub mod discord_rpc;
 pub mod downloader;
 pub mod instances;
 pub mod java;

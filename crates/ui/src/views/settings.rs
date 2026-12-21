@@ -1,6 +1,6 @@
 use crate::ipc;
 use crate::state::AppCtx;
-use crate::types::{JavaRuntime, JavaScanReport, JvmSettings, LauncherConfig};
+use crate::types::{JavaRuntime, JavaScanReport, JvmSettings, LauncherConfig, RpcSnapshot};
 use leptos::prelude::*;
 use serde::Serialize;
 use wasm_bindgen_futures::spawn_local;
@@ -21,8 +21,24 @@ pub fn SettingsView() -> impl IntoView {
     let (close_to_tray, set_close_to_tray) = signal(cfg_now.close_to_tray);
     let (show_mascot, set_show_mascot) = signal(cfg_now.show_mascot);
     let (auto_opt, set_auto_opt) = signal(cfg_now.auto_apply_openoptimize);
+    let (rpc_enabled, set_rpc_enabled) = signal(cfg_now.discord_rpc_enabled);
+    let (rpc_app_id, set_rpc_app_id) = signal(cfg_now.discord_app_id);
+    let (rpc_img_url, set_rpc_img_url) = signal(cfg_now.discord_rpc_image_url);
+    let (rpc_status, set_rpc_status) = signal(RpcSnapshot::default());
     let (saved_flash, set_saved_flash) = signal(false);
     let (dl_busy_major, set_dl_busy_major) = signal(Option::<u32>::None);
+
+    let refresh_rpc_status = move || {
+        spawn_local(async move {
+            if let Ok(s) = ipc::invoke_empty::<RpcSnapshot>("get_discord_rpc_status").await {
+                set_rpc_status.set(s);
+            }
+        });
+    };
+
+    Effect::new(move |_| {
+        refresh_rpc_status();
+    });
 
     let on_save = move |ev: web_sys::SubmitEvent| {
         ev.prevent_default();
@@ -35,6 +51,9 @@ pub fn SettingsView() -> impl IntoView {
             show_mascot: bool,
             lang: String,
             auto_apply_openoptimize: bool,
+            discord_rpc_enabled: bool,
+            discord_app_id: String,
+            discord_rpc_image_url: String,
         }
         #[derive(Serialize)]
         struct Wrap {
@@ -55,6 +74,9 @@ pub fn SettingsView() -> impl IntoView {
             show_mascot: show_mascot.get(),
             lang: ctx.lang.get(),
             auto_apply_openoptimize: auto_opt.get(),
+            discord_rpc_enabled: rpc_enabled.get(),
+            discord_app_id: rpc_app_id.get(),
+            discord_rpc_image_url: rpc_img_url.get(),
         };
         ipc::set_ambient_paused(ambient_paused.get());
         ipc::mascot_set_enabled(show_mascot.get());
@@ -64,6 +86,13 @@ pub fn SettingsView() -> impl IntoView {
                     ctx.config.set(c);
                     set_saved_flash.set(true);
                     ctx.show_ok("Настройки сохранены");
+                    let promise = js_sys::Promise::new(&mut |resolve, _| {
+                        if let Some(w) = web_sys::window() {
+                            let _ = w.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, 500);
+                        }
+                    });
+                    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
+                    refresh_rpc_status();
                 }
                 Err(e) => ctx.show_err(e),
             }
@@ -323,6 +352,76 @@ pub fn SettingsView() -> impl IntoView {
                         />
                         {move || ctx.tr("Автоперенос настроек OpenOptimize на новые сборки", "Auto-apply saved OpenOptimize profile to new builds")}
                     </label>
+                </div>
+            </section>
+
+            // Discord Rich Presence
+            <section class="glass panel-lg stack">
+                <div class="row-between">
+                    <div>
+                        <div class="label">"DISCORD RICH PRESENCE"</div>
+                        <div class="muted" style="font-size:12.5px;margin-top:3px">
+                            {move || ctx.tr(
+                                "Показывает статус и анимированную GIF в профиле Discord.",
+                                "Shows your launcher/game status with an animated GIF in Discord."
+                            )}
+                        </div>
+                    </div>
+                    <div class="row" style="gap:8px">
+                        {move || {
+                            let s = rpc_status.get();
+                            let (cls, txt) = match s.status.as_str() {
+                                "connected" => ("chip ok", ctx.tr("Подключено", "Connected")),
+                                "missing_app_id" => ("chip warn", ctx.tr("Нет App ID", "No App ID")),
+                                "disabled" => ("chip", ctx.tr("Выкл", "Off")),
+                                _ => ("chip bad", ctx.tr("Discord не найден", "Discord not found")),
+                            };
+                            view! { <span class=cls title=s.detail>{txt}</span> }
+                        }}
+                        <button
+                            class="glass btn sm"
+                            type="button"
+                            on:click=move |_| refresh_rpc_status()
+                        >
+                            {move || ctx.tr("Статус", "Refresh")}
+                        </button>
+                    </div>
+                </div>
+                <label class="row" style="cursor:pointer;font-size:13.5px">
+                    <input
+                        type="checkbox"
+                        prop:checked=move || rpc_enabled.get()
+                        on:change=move |ev| set_rpc_enabled.set(event_target_checked(&ev))
+                    />
+                    {move || ctx.tr("Включить Discord Rich Presence", "Enable Discord Rich Presence")}
+                </label>
+                <div class="grid-2">
+                    <div class="field">
+                        <label class="label">{move || ctx.tr("Application ID (из Discord Developer Portal)", "Application ID (Discord Developer Portal)")}</label>
+                        <input
+                            class="input mono"
+                            type="text"
+                            placeholder="1234567890123456789"
+                            prop:value=move || rpc_app_id.get()
+                            on:input=move |ev| set_rpc_app_id.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <div class="field">
+                        <label class="label">{move || ctx.tr("URL анимированной GIF (large_image)", "Animated GIF URL (large_image)")}</label>
+                        <input
+                            class="input mono"
+                            type="text"
+                            placeholder="https://raw.githubusercontent.com/.../openlauncher-spin.gif"
+                            prop:value=move || rpc_img_url.get()
+                            on:input=move |ev| set_rpc_img_url.set(event_target_value(&ev))
+                        />
+                    </div>
+                </div>
+                <div class="muted" style="font-size:12px">
+                    {move || ctx.tr(
+                        "Как подключить: discord.com/developers/applications → New Application («OpenLauncher») → скопируй Application ID → вставь выше и нажми «Сохранить настройки». По умолчанию уже подставлена крутящаяся GIF из репозитория.",
+                        "Setup: discord.com/developers/applications → New Application (\"OpenLauncher\") → copy Application ID → paste above & click Save. The spinning repo GIF URL is pre-filled."
+                    )}
                 </div>
             </section>
 

@@ -6,7 +6,9 @@ use ol_core::api::{
 };
 use ol_core::config::{
     default_data_root, load_config, save_config, JvmSettings, LauncherConfig, OfflineAccount,
+    DEFAULT_DISCORD_RPC_IMAGE_URL,
 };
+use ol_core::discord_rpc::{DiscordRpcHandle, RpcActivity, RpcSnapshot};
 use ol_core::downloader::{build_http_client, HttpClient};
 use ol_core::instances::{
     create_instance, delete_content_file, delete_instance, install_local_content_file,
@@ -61,6 +63,8 @@ struct AppState {
     running: Mutex<Option<RunningGame>>,
     cached_releases: AsyncMutex<Vec<String>>,
     drop_target_instance: Mutex<Option<String>>,
+    rpc: DiscordRpcHandle,
+    app_start_ts: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -101,6 +105,28 @@ struct SaveSettingsReq {
     lang: String,
     #[serde(default = "default_true_flag")]
     auto_apply_openoptimize: bool,
+    #[serde(default = "default_true_flag")]
+    discord_rpc_enabled: bool,
+    #[serde(default)]
+    discord_app_id: String,
+    #[serde(default)]
+    discord_rpc_image_url: String,
+}
+
+fn menu_rpc_activity(lang: &str, start_ts: i64) -> RpcActivity {
+    if lang == "en" {
+        RpcActivity {
+            details: "In OpenLauncher menu".to_string(),
+            state: "Choosing an instance".to_string(),
+            start_ts,
+        }
+    } else {
+        RpcActivity {
+            details: "В меню OpenLauncher".to_string(),
+            state: "Выбор сборки".to_string(),
+            start_ts,
+        }
+    }
 }
 
 fn default_true_flag() -> bool {
@@ -314,9 +340,26 @@ async fn save_settings(
     cfg.show_mascot = req.show_mascot;
     cfg.lang = if req.lang == "en" { "en" } else { "ru" }.to_string();
     cfg.auto_apply_openoptimize = req.auto_apply_openoptimize;
+    cfg.discord_rpc_enabled = req.discord_rpc_enabled;
+    cfg.discord_app_id = req.discord_app_id.trim().to_string();
+    cfg.discord_rpc_image_url = if req.discord_rpc_image_url.trim().is_empty() {
+        DEFAULT_DISCORD_RPC_IMAGE_URL.to_string()
+    } else {
+        req.discord_rpc_image_url.trim().to_string()
+    };
     save_config(&cfg).map_err(err_str)?;
+    state.rpc.configure(
+        cfg.discord_rpc_enabled,
+        cfg.discord_app_id.clone(),
+        cfg.discord_rpc_image_url.clone(),
+    );
     *state.setup_completed.lock().unwrap() = true;
     Ok(cfg.clone())
+}
+
+#[tauri::command]
+async fn get_discord_rpc_status(state: tauri::State<'_, AppState>) -> Result<RpcSnapshot, String> {
+    Ok(state.rpc.snapshot())
 }
 
 #[tauri::command]
@@ -328,6 +371,10 @@ async fn set_lang(
     let mut cfg = state.config.lock().await;
     cfg.lang = norm.clone();
     save_config(&cfg).map_err(err_str)?;
+    if state.running.lock().unwrap().is_none() {
+        let act = menu_rpc_activity(&norm, state.app_start_ts);
+        state.rpc.set_activity(act.details, act.state, act.start_ts);
+    }
     Ok(norm)
 }
 
@@ -917,11 +964,24 @@ async fn launch_instance(
         logs,
     });
 
+    // Update Discord RPC to show the active Minecraft build + session timer
+    let game_start_ts = unix_now_secs();
+    let rpc_details = if cfg.lang == "en" {
+        format!("Playing {}", inst.name)
+    } else {
+        format!("Играет в {}", inst.name)
+    };
+    let rpc_state = format!("MC {} · {}", inst.mc_version, inst.loader.display());
+    state.rpc.set_activity(rpc_details, rpc_state, game_start_ts);
+
     // Watcher thread: snapshot tuned OpenOptimize config, clear running state & auto-restore window from tray
     let app_w = app.clone();
     let exited_inst_id = instance_id.clone();
     let instances_root_snap = cfg.instances_dir();
     let shared_dir_snap = cfg.shared_dir();
+    let rpc_lang_exit = cfg.lang.clone();
+    let rpc_handle_exit = state.rpc.clone();
+    let app_start_exit = state.app_start_ts;
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_millis(750));
         let exited = {
@@ -937,6 +997,8 @@ async fn launch_instance(
         };
         if let Some(code) = exited {
             snapshot_shared_profile(&instances_root_snap, &shared_dir_snap, &exited_inst_id);
+            let back = menu_rpc_activity(&rpc_lang_exit, app_start_exit);
+            rpc_handle_exit.set_activity(back.details, back.state, back.start_ts);
             if let Some(st) = app_w.try_state::<AppState>() {
                 *st.running.lock().unwrap() = None;
             }
@@ -1068,9 +1130,23 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+fn unix_now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 fn main() {
     let (cfg, setup_completed) = load_config();
     let client = build_http_client().expect("failed building http client");
+    let app_start_ts = unix_now_secs();
+    let rpc = DiscordRpcHandle::spawn(
+        cfg.discord_rpc_enabled,
+        cfg.discord_app_id.clone(),
+        cfg.discord_rpc_image_url.clone(),
+        menu_rpc_activity(&cfg.lang, app_start_ts),
+    );
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -1081,6 +1157,8 @@ fn main() {
             running: Mutex::new(None),
             cached_releases: AsyncMutex::new(Vec::new()),
             drop_target_instance: Mutex::new(None),
+            rpc,
+            app_start_ts,
         })
         .setup(|app| {
             setup_tray(app.handle())?;
@@ -1254,6 +1332,7 @@ fn main() {
             complete_first_run,
             save_settings,
             set_lang,
+            get_discord_rpc_status,
             get_openoptimize_sources,
             apply_openoptimize_profile,
             get_player_skin,
