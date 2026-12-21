@@ -42,10 +42,14 @@ pub struct LauncherConfig {
     pub auto_apply_openoptimize: bool,
     #[serde(default = "default_true")]
     pub discord_rpc_enabled: bool,
-    #[serde(default)]
+    #[serde(default = "default_discord_app_id")]
     pub discord_app_id: String,
     #[serde(default = "default_rpc_image_url")]
     pub discord_rpc_image_url: String,
+}
+
+fn default_discord_app_id() -> String {
+    "1584484259438141562".to_string()
 }
 
 fn default_rpc_image_url() -> String {

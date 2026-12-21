@@ -6,7 +6,7 @@ use ol_core::api::{
 };
 use ol_core::config::{
     default_data_root, load_config, save_config, JvmSettings, LauncherConfig, OfflineAccount,
-    DEFAULT_DISCORD_RPC_IMAGE_URL,
+    DEFAULT_DISCORD_APP_ID, DEFAULT_DISCORD_RPC_IMAGE_URL,
 };
 use ol_core::discord_rpc::{DiscordRpcHandle, RpcActivity, RpcSnapshot};
 use ol_core::downloader::{build_http_client, HttpClient};
@@ -341,7 +341,11 @@ async fn save_settings(
     cfg.lang = if req.lang == "en" { "en" } else { "ru" }.to_string();
     cfg.auto_apply_openoptimize = req.auto_apply_openoptimize;
     cfg.discord_rpc_enabled = req.discord_rpc_enabled;
-    cfg.discord_app_id = req.discord_app_id.trim().to_string();
+    cfg.discord_app_id = if req.discord_app_id.trim().is_empty() {
+        DEFAULT_DISCORD_APP_ID.to_string()
+    } else {
+        req.discord_app_id.trim().to_string()
+    };
     cfg.discord_rpc_image_url = if req.discord_rpc_image_url.trim().is_empty() {
         DEFAULT_DISCORD_RPC_IMAGE_URL.to_string()
     } else {

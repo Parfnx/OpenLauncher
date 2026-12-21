@@ -52,4 +52,4 @@ status: locked
 | ADR-019 | Поддержка загрузчика `NeoForge` + бандл `openoptimize-1.21.1-neoforge.jar` | Принято | `maven.neoforged.net`, на NeoForge ставится `ImmediatelyFast` без `Fabric API` |
 | ADR-020 | Вкл/выкл модов и паков (`.disabled`) + пакетное обновление модов в 1 клик | Принято | `POST /v2/version_files/update`, сохраняет `.disabled`, пропускает `openoptimize-*` |
 | ADR-021 | Drag-and-drop (`.jar` / `.mrpack` / `.zip`) в окно лаунчера | Принято | Tauri `WindowEvent::DragDrop`; `.zip` определяется по содержимому (сборка или ресурс-пак) |
-| ADR-022 | Discord Rich Presence на чистом Rust (`\\.\pipe\discord-ipc-*`) с вращающейся GIF | Принято | Без лишних крейтов; `assets/rpc/openlauncher-spin.gif` (240×240, 36 кадров, 195 КБ) через raw GitHub URL |
+| ADR-022 | Discord Rich Presence на чистом Rust (`\\.\pipe\discord-ipc-*`) с вращающейся GIF | Принято | Дефолтный App ID `1584484259438141562` вшит (работает из коробки); `openlauncher-spin.gif` через raw GitHub URL |

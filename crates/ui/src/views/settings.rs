@@ -419,8 +419,8 @@ pub fn SettingsView() -> impl IntoView {
                 </div>
                 <div class="muted" style="font-size:12px">
                     {move || ctx.tr(
-                        "Как подключить: discord.com/developers/applications → New Application («OpenLauncher») → скопируй Application ID → вставь выше и нажми «Сохранить настройки». По умолчанию уже подставлена крутящаяся GIF из репозитория.",
-                        "Setup: discord.com/developers/applications → New Application (\"OpenLauncher\") → copy Application ID → paste above & click Save. The spinning repo GIF URL is pre-filled."
+                        "Работает из коробки — Application ID и крутящаяся GIF уже вшиты по умолчанию. Менять поля нужно только если хочешь свой статус/гифку.",
+                        "Works out of the box — the Application ID and spinning GIF are built in. Edit only if you want a custom app or GIF."
                     )}
                 </div>
             </section>

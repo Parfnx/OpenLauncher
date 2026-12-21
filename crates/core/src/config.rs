@@ -69,14 +69,20 @@ pub struct LauncherConfig {
     pub auto_apply_openoptimize: bool,
     #[serde(default = "default_true")]
     pub discord_rpc_enabled: bool,
-    #[serde(default)]
+    #[serde(default = "default_discord_app_id")]
     pub discord_app_id: String,
     #[serde(default = "default_rpc_image_url")]
     pub discord_rpc_image_url: String,
 }
 
+pub const DEFAULT_DISCORD_APP_ID: &str = "1584484259438141562";
+
 pub const DEFAULT_DISCORD_RPC_IMAGE_URL: &str =
     "https://raw.githubusercontent.com/Parfnx/OpenLauncher/main/assets/rpc/openlauncher-spin.gif";
+
+fn default_discord_app_id() -> String {
+    DEFAULT_DISCORD_APP_ID.to_string()
+}
 
 fn default_rpc_image_url() -> String {
     DEFAULT_DISCORD_RPC_IMAGE_URL.to_string()
@@ -105,7 +111,7 @@ impl LauncherConfig {
             lang: default_lang(),
             auto_apply_openoptimize: true,
             discord_rpc_enabled: true,
-            discord_app_id: String::new(),
+            discord_app_id: default_discord_app_id(),
             discord_rpc_image_url: default_rpc_image_url(),
         }
     }
@@ -256,6 +262,12 @@ pub fn load_config() -> (LauncherConfig, bool) {
         if let Ok(raw) = std::fs::read_to_string(&path) {
             if let Ok(mut cfg) = serde_json::from_str::<LauncherConfig>(&raw) {
                 cfg.data_root = bs.data_root;
+                if cfg.discord_app_id.trim().is_empty() {
+                    cfg.discord_app_id = default_discord_app_id();
+                }
+                if cfg.discord_rpc_image_url.trim().is_empty() {
+                    cfg.discord_rpc_image_url = default_rpc_image_url();
+                }
                 return (cfg, bs.setup_completed);
             }
         }

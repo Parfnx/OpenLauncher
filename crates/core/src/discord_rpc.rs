@@ -5,7 +5,7 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::config::DEFAULT_DISCORD_RPC_IMAGE_URL;
+use crate::config::{DEFAULT_DISCORD_APP_ID, DEFAULT_DISCORD_RPC_IMAGE_URL};
 
 const OP_HANDSHAKE: u32 = 0;
 const OP_FRAME: u32 = 1;
@@ -114,16 +114,14 @@ fn run_loop(
             }
             set_status(&status, "disabled", "");
             dirty = false;
-        } else if app_id.trim().is_empty() {
-            if let Some(mut c) = conn.take() {
-                let _ = c.clear_activity(&mut nonce);
-                let _ = c.close();
-            }
-            set_status(&status, "missing_app_id", "");
-            dirty = false;
         } else {
+            let active_id = if app_id.trim().is_empty() {
+                DEFAULT_DISCORD_APP_ID
+            } else {
+                app_id.trim()
+            };
             if conn.is_none() {
-                match DiscordIpc::connect(app_id.trim()) {
+                match DiscordIpc::connect(active_id) {
                     Ok(c) => {
                         conn = Some(c);
                         dirty = true;
@@ -156,7 +154,7 @@ fn run_loop(
             }
         }
 
-        let wait = if !enabled || app_id.trim().is_empty() {
+        let wait = if !enabled {
             Duration::from_secs(60)
         } else if conn.is_none() {
             Duration::from_secs(10)
