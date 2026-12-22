@@ -3,6 +3,12 @@
   <h1>OPENLAUNCHER</h1>
   <p><strong>Open-Source лаунчер для Minecraft: что хочешь — то и добавляй!</strong></p>
   <p>Windows 10/11 · Tauri v2 · Rust + Leptos (WASM) · Modrinth API v2</p>
+  <p>
+    <a href="https://github.com/Parfnx/OpenLauncher/releases/latest/download/OpenLauncher-Setup.exe">
+      <img src="https://img.shields.io/badge/Скачать_OpenLauncher--Setup.exe-Windows_10%2F11-080808?style=for-the-badge&logo=windows&logoColor=F3F3F1" alt="Скачать OpenLauncher-Setup.exe" />
+    </a>
+  </p>
+  <p><a href="https://github.com/Parfnx/OpenLauncher/releases/latest">Последний релиз</a> · <a href="https://github.com/Parfnx/OpenLauncher/releases">Все релизы</a></p>
 </div>
 
 ---
