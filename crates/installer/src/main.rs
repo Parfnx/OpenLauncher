@@ -43,6 +43,19 @@ struct BootstrapPayload {
     setup_completed: bool,
 }
 
+fn resolve_external_file(env_key: &str, sibling_name: &str) -> Option<PathBuf> {
+    if let Ok(path) = std::env::var(env_key) {
+        let p = PathBuf::from(path);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join(sibling_name)))
+        .filter(|p| p.is_file())
+}
+
 #[tauri::command]
 async fn pick_folder(title: Option<String>, app: AppHandle) -> Result<Option<String>, String> {
     let (tx, rx) = std::sync::mpsc::channel();
@@ -61,11 +74,19 @@ fn get_defaults() -> InstallerDefaults {
     let local = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
     let install_dir = local.join("Programs").join("OpenLauncher");
     let data_root = install_dir.join("data");
+    let (has_embedded_payload, payload_size_bytes) = if !PAYLOAD_BYTES.is_empty() {
+        (true, PAYLOAD_BYTES.len() as u64)
+    } else if let Some(src) = resolve_external_file("OL_PAYLOAD_SOURCE", "OpenLauncher.exe") {
+        let len = std::fs::metadata(&src).map(|m| m.len()).unwrap_or(0);
+        (true, len)
+    } else {
+        (false, 0)
+    };
     InstallerDefaults {
         install_dir: install_dir.to_string_lossy().to_string(),
         data_root: data_root.to_string_lossy().to_string(),
-        has_embedded_payload: !PAYLOAD_BYTES.is_empty(),
-        payload_size_mb: (PAYLOAD_BYTES.len() as f64) / (1024.0 * 1024.0),
+        has_embedded_payload,
+        payload_size_mb: (payload_size_bytes as f64) / (1024.0 * 1024.0),
     }
 }
 
@@ -98,31 +119,22 @@ fn run_install(req: InstallRequest, app: AppHandle) -> Result<InstallResponse, S
     if !WEBVIEW2_LOADER_BYTES.is_empty() {
         std::fs::write(install_dir.join("WebView2Loader.dll"), WEBVIEW2_LOADER_BYTES)
             .map_err(|e| format!("Не удалось записать WebView2Loader.dll: {e}"))?;
-    } else if let Some(src) = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join("WebView2Loader.dll")))
-        .filter(|p| p.is_file())
-    {
-        let _ = std::fs::copy(src, install_dir.join("WebView2Loader.dll"));
+    } else if let Some(src) = resolve_external_file("OL_WV2_LOADER_SOURCE", "WebView2Loader.dll") {
+        std::fs::copy(src, install_dir.join("WebView2Loader.dll"))
+            .map_err(|e| format!("Не удалось скопировать WebView2Loader.dll: {e}"))?;
     }
 
     if !PAYLOAD_BYTES.is_empty() {
         std::fs::write(&target_exe, PAYLOAD_BYTES)
             .map_err(|e| format!("Не удалось записать OpenLauncher.exe: {e}"))?;
+    } else if let Some(src) = resolve_external_file("OL_PAYLOAD_SOURCE", "OpenLauncher.exe") {
+        std::fs::copy(&src, &target_exe)
+            .map_err(|e| format!("Не удалось скопировать OpenLauncher.exe: {e}"))?;
     } else {
-        // Fallback: copy sibling OpenLauncher.exe next to Setup binary if present
-        let sibling = std::env::current_exe()
-            .ok()
-            .and_then(|p| p.parent().map(|d| d.join("OpenLauncher.exe")));
-        if let Some(src) = sibling.filter(|p| p.is_file()) {
-            std::fs::copy(&src, &target_exe)
-                .map_err(|e| format!("Не удалось скопировать OpenLauncher.exe: {e}"))?;
-        } else {
-            return Err(
-                "В установщик не встроен OpenLauncher.exe и рядом с установщиком файл не найден"
-                    .to_string(),
-            );
-        }
+        return Err(
+            "В установщик не встроен OpenLauncher.exe и рядом с установщиком файл не найден"
+                .to_string(),
+        );
     }
 
     // Write bootstrap pointer read by OpenLauncher.exe
