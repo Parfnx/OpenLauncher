@@ -1,0 +1,51 @@
+name: Build OpenLauncher Setup
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install Trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - name: Build launcher and standalone setup
+        shell: pwsh
+        run: .\build-all.ps1
+
+      - name: Verify build outputs
+        shell: pwsh
+        run: |
+          $setup = "dist/OpenLauncher-Setup.exe"
+          $app = "dist/OpenLauncher.exe"
+          if (-not (Test-Path $setup)) { throw "Missing $setup" }
+          if (-not (Test-Path $app)) { throw "Missing $app" }
+          $setupSize = (Get-Item $setup).Length
+          if ($setupSize -lt 20MB) { throw "$setup is unexpectedly small ($setupSize bytes)" }
+          Get-FileHash dist/* -Algorithm SHA256 | Format-Table -AutoSize
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenLauncher-windows-x64
+          path: dist/
+          retention-days: 30
