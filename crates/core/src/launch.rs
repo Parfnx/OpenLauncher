@@ -343,6 +343,28 @@ pub async fn prepare_and_launch(
         }
     }
 
+    // Ensure selected Visuals pack is downloaded from Modrinth into instances/<id>/mods/.
+    if let Some(vid) = instance
+        .visual_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if instance.loader != LoaderKind::Vanilla {
+            let _ = crate::visuals::ensure_visual_installed(
+                client,
+                &cfg.instances_dir(),
+                &cfg.cache_dir(),
+                &instance.id,
+                vid,
+                &instance.mc_version,
+                instance.loader,
+                progress.clone(),
+            )
+            .await?;
+        }
+    }
+
     // Use java.exe with CREATE_NO_WINDOW so logs pipe cleanly without popping a black console.
     let mut cmd = Command::new(&java_rt.console_exe);
     cmd.current_dir(&inst_dir)

@@ -39,7 +39,8 @@ OpenLauncher/
 │   ├── core/          # Ядро: конфиг, инстансы, загрузчики, Modrinth, Java, Launch, Modpack, OpenOptimize
 │   ├── app/           # Tauri v2 shell, IPC-команды, трей, Drag-and-Drop
 │   ├── ui/            # Фронтенд лаунчера (Leptos CSR → WASM)
-│   ├── installer/     # Tauri v2 установщик (OpenLauncher-Setup.exe)
+│   ├── bootstrap/     # Нативный Win32-загрузчик OpenLauncher-Setup.exe (ставит WebView2 Runtime при необходимости)
+│   ├── installer/     # Tauri v2 установщик (OpenLauncher-Setup-UI.exe)
 │   └── installer-ui/  # Фронтенд установщика (Leptos CSR → WASM)
 ├── shared-web/        # Общие CSS-токены, шрифты, анимации и визуальные стили
 ├── assets/
@@ -64,9 +65,8 @@ powershell -ExecutionPolicy Bypass -File .\build-all.ps1
 ```
 
 Готовые артефакты появятся в `dist/`:
-- `OpenLauncher.exe`
-- `OpenLauncher-Setup.exe`
-- `WebView2Loader.dll` (должен лежать рядом с `.exe`)
+- `OpenLauncher-Setup.exe` — полностью автономный установщик: сам проверяет/ставит Microsoft Edge WebView2 Runtime (встроенный Evergreen Bootstrapper) и распаковывает `WebView2Loader.dll` вместе с лаунчером
+- `OpenLauncher.exe` (и `WebView2Loader.dll` при сборке под `gnu`)
 
 ## English Summary
 

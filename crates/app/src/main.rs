@@ -34,6 +34,10 @@ use ol_core::openoptimize_bundle::{
     OpenOptimizeProfileSource,
 };
 use ol_core::skins::{fetch_player_skin, SkinLookupResult};
+use ol_core::visuals::{
+    ensure_visual_installed, fetch_catalog as fetch_visuals_catalog, remove_visual_file,
+    VisualCatalog, VisualEntry,
+};
 use ol_core::{ProgressEvent, ProgressSink, MAX_OFFLINE_ACCOUNTS};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -62,6 +66,7 @@ struct AppState {
     client: HttpClient,
     running: Mutex<Option<RunningGame>>,
     cached_releases: AsyncMutex<Vec<String>>,
+    cached_visuals: AsyncMutex<Option<VisualCatalog>>,
     drop_target_instance: Mutex<Option<String>>,
     rpc: DiscordRpcHandle,
     app_start_ts: i64,
@@ -143,6 +148,8 @@ struct CreateInstanceReq {
     mc_version: String,
     loader: String,
     loader_version: Option<String>,
+    #[serde(default)]
+    visual_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -151,6 +158,10 @@ struct UpdateInstanceReq {
     name: String,
     java_override: Option<String>,
     max_ram_mb_override: Option<u32>,
+    #[serde(default)]
+    visual_id: Option<String>,
+    #[serde(default)]
+    update_visual: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -460,6 +471,47 @@ async fn get_instances(state: tauri::State<'_, AppState>) -> Result<Vec<Instance
 }
 
 #[tauri::command]
+async fn get_visuals_catalog(
+    refresh: Option<bool>,
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<VisualEntry>, String> {
+    let force = refresh.unwrap_or(false);
+    if !force {
+        if let Some(cat) = state.cached_visuals.lock().await.clone() {
+            return Ok(cat.visuals);
+        }
+    }
+    let cache_dir = state.config.lock().await.cache_dir();
+    let cat = fetch_visuals_catalog(&state.client, &cache_dir).await;
+    let items = cat.visuals.clone();
+    *state.cached_visuals.lock().await = Some(cat);
+    Ok(items)
+}
+
+#[tauri::command]
+async fn install_instance_visual(
+    instance_id: String,
+    visual_id: String,
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<Option<String>, String> {
+    let cfg = state.config.lock().await.clone();
+    let inst = load_instance(&cfg.instances_dir(), &instance_id).map_err(err_str)?;
+    ensure_visual_installed(
+        &state.client,
+        &cfg.instances_dir(),
+        &cfg.cache_dir(),
+        &inst.id,
+        &visual_id,
+        &inst.mc_version,
+        inst.loader,
+        progress_sink(app),
+    )
+    .await
+    .map_err(err_str)
+}
+
+#[tauri::command]
 async fn create_new_instance(
     req: CreateInstanceReq,
     state: tauri::State<'_, AppState>,
@@ -471,14 +523,25 @@ async fn create_new_instance(
         "neoforge" => LoaderKind::NeoForge,
         _ => LoaderKind::Vanilla,
     };
-    create_instance(
+    let mut inst = create_instance(
         &cfg.instances_dir(),
         &req.name,
         &req.mc_version,
         loader,
         req.loader_version,
     )
-    .map_err(err_str)
+    .map_err(err_str)?;
+    if loader != LoaderKind::Vanilla {
+        let vid = req
+            .visual_id
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if vid.is_some() {
+            inst.visual_id = vid;
+            save_instance(&cfg.instances_dir(), &inst).map_err(err_str)?;
+        }
+    }
+    Ok(inst)
 }
 
 #[tauri::command]
@@ -486,7 +549,7 @@ async fn update_instance(
     req: UpdateInstanceReq,
     state: tauri::State<'_, AppState>,
 ) -> Result<InstanceConfig, String> {
-    let cfg = state.config.lock().await;
+    let cfg = state.config.lock().await.clone();
     let mut inst = load_instance(&cfg.instances_dir(), &req.id).map_err(err_str)?;
     let trimmed = req.name.trim();
     if !trimmed.is_empty() {
@@ -498,6 +561,29 @@ async fn update_instance(
         .filter(|s| !s.is_empty())
         .map(PathBuf::from);
     inst.max_ram_mb_override = req.max_ram_mb_override.filter(|v| *v >= 512);
+    if req.update_visual {
+        let next_vid = req
+            .visual_id
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if inst.visual_id != next_vid {
+            if let Some(old_vid) = inst.visual_id.clone() {
+                remove_visual_file(
+                    &state.client,
+                    &cfg.instances_dir(),
+                    &cfg.cache_dir(),
+                    &inst.id,
+                    &old_vid,
+                )
+                .await;
+            }
+            inst.visual_id = if inst.loader == LoaderKind::Vanilla {
+                None
+            } else {
+                next_vid
+            };
+        }
+    }
     save_instance(&cfg.instances_dir(), &inst).map_err(err_str)?;
     Ok(inst)
 }
@@ -1160,6 +1246,7 @@ fn main() {
             client,
             running: Mutex::new(None),
             cached_releases: AsyncMutex::new(Vec::new()),
+            cached_visuals: AsyncMutex::new(None),
             drop_target_instance: Mutex::new(None),
             rpc,
             app_start_ts,
@@ -1344,6 +1431,8 @@ fn main() {
             remove_account,
             set_active_account,
             get_instances,
+            get_visuals_catalog,
+            install_instance_visual,
             create_new_instance,
             update_instance,
             remove_instance,

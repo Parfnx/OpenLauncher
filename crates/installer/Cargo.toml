@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [[bin]]
-name = "OpenLauncher-Setup"
+name = "OpenLauncher-Setup-UI"
 path = "src/main.rs"
 
 [build-dependencies]

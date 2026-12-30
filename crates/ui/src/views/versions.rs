@@ -1,6 +1,6 @@
 use crate::ipc;
 use crate::state::AppCtx;
-use crate::types::{ExportSummary, InstanceConfig, OpenOptimizeProfileSource};
+use crate::types::{ExportSummary, InstanceConfig, OpenOptimizeProfileSource, VisualEntry};
 
 fn has_bundled_openoptimize(loader: &str, mc_version: &str) -> bool {
     (loader.eq_ignore_ascii_case("fabric")
@@ -9,6 +9,50 @@ fn has_bundled_openoptimize(loader: &str, mc_version: &str) -> bool {
             "1.21.1" | "1.21.4" | "1.21.8" | "1.21.10" | "1.21.11" | "26.1.2" | "26.2" | "26.3"
         ))
         || (loader.eq_ignore_ascii_case("neoforge") && mc_version == "1.21.1")
+}
+
+fn visual_supports(entry: &VisualEntry, loader: &str, mc_version: &str) -> bool {
+    let ldr = loader.trim().to_ascii_lowercase();
+    if ldr == "vanilla" || mc_version.trim().is_empty() {
+        return false;
+    }
+    entry
+        .support
+        .get(&ldr)
+        .is_some_and(|list| list.iter().any(|v| v == mc_version.trim()))
+}
+
+fn filter_visuals(catalog: &[VisualEntry], loader: &str, mc_version: &str) -> Vec<VisualEntry> {
+    let mut out: Vec<VisualEntry> = catalog
+        .iter()
+        .filter(|e| visual_supports(e, loader, mc_version))
+        .cloned()
+        .collect();
+    out.sort_by(|a, b| {
+        let cat_ord = |c: &str| if c == "suite" { 0u8 } else { 1u8 };
+        cat_ord(&a.category)
+            .cmp(&cat_ord(&b.category))
+            .then_with(|| b.downloads.cmp(&a.downloads))
+    });
+    out
+}
+
+fn format_downloads(n: u64) -> String {
+    if n >= 1_000_000 {
+        format!("{:.1}M", n as f64 / 1_000_000.0)
+    } else if n >= 1_000 {
+        format!("{:.0}K", n as f64 / 1_000.0)
+    } else {
+        n.to_string()
+    }
+}
+
+fn visual_display_name(catalog: &[VisualEntry], id: &str) -> String {
+    catalog
+        .iter()
+        .find(|e| e.id == id)
+        .map(|e| e.name.clone())
+        .unwrap_or_else(|| id.to_string())
 }
 use crate::views::mods_view::ModsView;
 use leptos::prelude::*;
@@ -32,15 +76,67 @@ pub fn VersionsView() -> impl IntoView {
     let (new_loader, set_new_loader) = signal("vanilla".to_string());
     let (new_loader_ver, set_new_loader_ver) = signal(String::new());
     let (loader_vers, set_loader_vers) = signal(Vec::<String>::new());
+    let (new_visual_id, set_new_visual_id) = signal(String::new());
+    let (visual_filter, set_visual_filter) = signal("all".to_string());
+    let (visuals_catalog, set_visuals_catalog) = signal(Vec::<VisualEntry>::new());
     let (creating, set_creating) = signal(false);
 
     // Edit override modal fields
     let (edit_name, set_edit_name) = signal(String::new());
     let (edit_java, set_edit_java) = signal(String::new());
     let (edit_ram, set_edit_ram) = signal(String::new());
+    let (edit_visual_id, set_edit_visual_id) = signal(String::new());
     let (opt_sources, set_opt_sources) = signal(Vec::<OpenOptimizeProfileSource>::new());
     let (opt_selected_src, set_opt_selected_src) = signal(String::new());
     let (opt_applying, set_opt_applying) = signal(false);
+
+    Effect::new(move |_| {
+        spawn_local(async move {
+            #[derive(Serialize)]
+            struct Args {
+                refresh: Option<bool>,
+            }
+            if let Ok(list) =
+                ipc::invoke::<_, Vec<VisualEntry>>("get_visuals_catalog", &Args { refresh: None })
+                    .await
+            {
+                set_visuals_catalog.set(list);
+            }
+        });
+    });
+
+    let load_visuals_if_empty = move || {
+        if !visuals_catalog.get_untracked().is_empty() {
+            return;
+        }
+        spawn_local(async move {
+            #[derive(Serialize)]
+            struct Args {
+                refresh: Option<bool>,
+            }
+            if let Ok(list) =
+                ipc::invoke::<_, Vec<VisualEntry>>("get_visuals_catalog", &Args { refresh: Some(false) })
+                    .await
+            {
+                set_visuals_catalog.set(list);
+            }
+        });
+    };
+
+    let sync_visual_selection = move |loader: &str, mc: &str| {
+        let cur = new_visual_id.get_untracked();
+        if cur.is_empty() {
+            return;
+        }
+        let cat = visuals_catalog.get_untracked();
+        let still_ok = cat
+            .iter()
+            .find(|e| e.id == cur)
+            .is_some_and(|e| visual_supports(e, loader, mc));
+        if !still_ok {
+            set_new_visual_id.set(String::new());
+        }
+    };
 
     let fetch_loaders = move |loader: String, mc: String| {
         if loader == "vanilla" || mc.is_empty() {
@@ -99,6 +195,8 @@ pub fn VersionsView() -> impl IntoView {
                 set_new_mc.set(first);
             }
         }
+        set_visual_filter.set("all".to_string());
+        load_visuals_if_empty();
         set_show_create.set(true);
     };
 
@@ -108,10 +206,13 @@ pub fn VersionsView() -> impl IntoView {
         let mc = new_mc.get();
         let loader = new_loader.get();
         let lver = new_loader_ver.get();
+        let selected_visual = new_visual_id.get();
         if name.is_empty() || mc.is_empty() {
             ctx.show_err("Укажи название и версию Minecraft");
             return;
         }
+        let visual_opt =
+            (loader != "vanilla" && !selected_visual.trim().is_empty()).then_some(selected_visual);
         set_creating.set(true);
         #[derive(Serialize)]
         struct Req {
@@ -119,11 +220,13 @@ pub fn VersionsView() -> impl IntoView {
             mc_version: String,
             loader: String,
             loader_version: Option<String>,
+            visual_id: Option<String>,
         }
         #[derive(Serialize)]
         struct Wrap {
             req: Req,
         }
+        let vis_for_install = visual_opt.clone();
         spawn_local(async move {
             match ipc::invoke::<_, InstanceConfig>(
                 "create_new_instance",
@@ -133,6 +236,7 @@ pub fn VersionsView() -> impl IntoView {
                         mc_version: mc,
                         loader,
                         loader_version: (!lver.is_empty()).then_some(lver),
+                        visual_id: visual_opt,
                     },
                 },
             )
@@ -141,8 +245,37 @@ pub fn VersionsView() -> impl IntoView {
                 Ok(inst) => {
                     ctx.refresh_instances();
                     set_new_name.set(String::new());
+                    set_new_visual_id.set(String::new());
                     set_show_create.set(false);
-                    ctx.show_ok(format!("Сборка «{}» создана", inst.name));
+                    if let Some(vid) = vis_for_install {
+                        let vname = visual_display_name(&visuals_catalog.get_untracked(), &vid);
+                        ctx.show_ok(format!(
+                            "Сборка «{}» создана — скачивание визуала {vname}…",
+                            inst.name
+                        ));
+                        #[derive(Serialize)]
+                        #[serde(rename_all = "camelCase")]
+                        struct VisArgs {
+                            instance_id: String,
+                            visual_id: String,
+                        }
+                        match ipc::invoke::<_, Option<String>>(
+                            "install_instance_visual",
+                            &VisArgs {
+                                instance_id: inst.id,
+                                visual_id: vid,
+                            },
+                        )
+                        .await
+                        {
+                            Ok(_) => ctx.show_ok(format!("Визуал {vname} установлен")),
+                            Err(e) => ctx.show_err(format!(
+                                "Сборка создана, но визуал не скачался (повторим при запуске): {e}"
+                            )),
+                        }
+                    } else {
+                        ctx.show_ok(format!("Сборка «{}» создана", inst.name));
+                    }
                 }
                 Err(e) => ctx.show_err(e),
             }
@@ -159,6 +292,8 @@ pub fn VersionsView() -> impl IntoView {
             name: String,
             java_override: Option<String>,
             max_ram_mb_override: Option<u32>,
+            visual_id: Option<String>,
+            update_visual: bool,
         }
         #[derive(Serialize)]
         struct Wrap {
@@ -166,6 +301,12 @@ pub fn VersionsView() -> impl IntoView {
         }
         let j_ov = edit_java.get().trim().to_string();
         let r_ov = edit_ram.get().trim().parse::<u32>().ok();
+        let prev_vid = orig.visual_id.clone().unwrap_or_default();
+        let next_vid = edit_visual_id.get().trim().to_string();
+        let is_vanilla = orig.loader.eq_ignore_ascii_case("vanilla");
+        let visual_changed = !is_vanilla && prev_vid != next_vid;
+        let inst_id_after = orig.id.clone();
+        let next_vid_install = (visual_changed && !next_vid.is_empty()).then_some(next_vid.clone());
         spawn_local(async move {
             match ipc::invoke::<_, InstanceConfig>(
                 "update_instance",
@@ -175,6 +316,8 @@ pub fn VersionsView() -> impl IntoView {
                         name: edit_name.get(),
                         java_override: (!j_ov.is_empty()).then_some(j_ov),
                         max_ram_mb_override: r_ov,
+                        visual_id: (!next_vid.is_empty()).then_some(next_vid),
+                        update_visual: visual_changed,
                     },
                 },
             )
@@ -183,7 +326,32 @@ pub fn VersionsView() -> impl IntoView {
                 Ok(_) => {
                     ctx.refresh_instances();
                     set_edit_target.set(None);
-                    ctx.show_ok("Параметры сборки сохранены");
+                    if let Some(vid) = next_vid_install {
+                        let vname = visual_display_name(&visuals_catalog.get_untracked(), &vid);
+                        ctx.show_ok(format!("Сохранено — скачивание визуала {vname}…"));
+                        #[derive(Serialize)]
+                        #[serde(rename_all = "camelCase")]
+                        struct VisArgs {
+                            instance_id: String,
+                            visual_id: String,
+                        }
+                        match ipc::invoke::<_, Option<String>>(
+                            "install_instance_visual",
+                            &VisArgs {
+                                instance_id: inst_id_after,
+                                visual_id: vid,
+                            },
+                        )
+                        .await
+                        {
+                            Ok(_) => ctx.show_ok(format!("Визуал {vname} установлен")),
+                            Err(e) => ctx.show_err(format!(
+                                "Параметры сохранены, но визуал не скачался: {e}"
+                            )),
+                        }
+                    } else {
+                        ctx.show_ok("Параметры сборки сохранены");
+                    }
                 }
                 Err(e) => ctx.show_err(e),
             }
@@ -261,6 +429,10 @@ pub fn VersionsView() -> impl IntoView {
                                                 {has_bundled_openoptimize(&inst.loader, &inst.mc_version).then(|| view! {
                                                     <span class="chip ok">"OpenOptimize встроен"</span>
                                                 })}
+                                                {inst.visual_id.clone().filter(|s| !s.trim().is_empty()).map(|vid| {
+                                                    let vlbl = visual_display_name(&visuals_catalog.get(), &vid);
+                                                    view! { <span class="chip ok">{format!("Visual: {vlbl}")}</span> }
+                                                })}
                                                 {inst.java_override.as_ref().map(|_| view! {
                                                     <span class="chip warn">"Custom Java"</span>
                                                 })}
@@ -320,6 +492,8 @@ pub fn VersionsView() -> impl IntoView {
                                                     set_edit_name.set(inst_edit.name.clone());
                                                     set_edit_java.set(inst_edit.java_override.clone().unwrap_or_default());
                                                     set_edit_ram.set(inst_edit.max_ram_mb_override.map(|v| v.to_string()).unwrap_or_default());
+                                                    set_edit_visual_id.set(inst_edit.visual_id.clone().unwrap_or_default());
+                                                    load_visuals_if_empty();
                                                     set_opt_sources.set(Vec::new());
                                                     set_opt_selected_src.set(String::new());
                                                     set_edit_target.set(Some(inst_edit.clone()));
@@ -376,7 +550,7 @@ pub fn VersionsView() -> impl IntoView {
         {move || show_create.get().then(|| view! {
             <div class="modal-backdrop" on:click=move |_| set_show_create.set(false)>
                 <form
-                    class="glass modal-card"
+                    class="glass modal-card wide"
                     on:click=move |ev| ev.stop_propagation()
                     on:submit=on_create
                 >
@@ -403,7 +577,9 @@ pub fn VersionsView() -> impl IntoView {
                                 on:change=move |ev| {
                                     let v = event_target_value(&ev);
                                     set_new_mc.set(v.clone());
-                                    fetch_loaders(new_loader.get(), v);
+                                    let l = new_loader.get();
+                                    fetch_loaders(l.clone(), v.clone());
+                                    sync_visual_selection(&l, &v);
                                 }
                             >
                                 {move || ctx.mc_versions.get().into_iter().map(|v| {
@@ -420,7 +596,9 @@ pub fn VersionsView() -> impl IntoView {
                                 on:change=move |ev| {
                                     let l = event_target_value(&ev);
                                     set_new_loader.set(l.clone());
-                                    fetch_loaders(l, new_mc.get());
+                                    let v = new_mc.get();
+                                    fetch_loaders(l.clone(), v.clone());
+                                    sync_visual_selection(&l, &v);
                                 }
                             >
                                 <option value="vanilla">"Vanilla"</option>
@@ -452,6 +630,121 @@ pub fn VersionsView() -> impl IntoView {
                             </select>
                         </div>
                     })}
+                    <div class="visuals-section">
+                        <div class="row-between">
+                            <div class="row" style="gap:8px">
+                                <span class="label">"VISUALS"</span>
+                                {move || {
+                                    let ldr = new_loader.get();
+                                    let mc = new_mc.get();
+                                    if ldr == "vanilla" {
+                                        view! { <span class="chip mini">{ctx.tr("Только Fabric / Forge / NeoForge", "Fabric / Forge / NeoForge only")}</span> }.into_any()
+                                    } else {
+                                        let count = filter_visuals(&visuals_catalog.get(), &ldr, &mc).len();
+                                        view! { <span class="chip mini ok">{format!("{count} доступно для {} {mc}", ldr.to_uppercase())}</span> }.into_any()
+                                    }
+                                }}
+                            </div>
+                            {move || (new_loader.get() != "vanilla").then(|| view! {
+                                <div class="filter-pills">
+                                    <button
+                                        class=move || if visual_filter.get() == "all" { "glass btn sm primary" } else { "glass btn sm ghost" }
+                                        type="button"
+                                        on:click=move |_| set_visual_filter.set("all".to_string())
+                                    >
+                                        {move || ctx.tr("Все", "All")}
+                                    </button>
+                                    <button
+                                        class=move || if visual_filter.get() == "suite" { "glass btn sm primary" } else { "glass btn sm ghost" }
+                                        type="button"
+                                        on:click=move |_| set_visual_filter.set("suite".to_string())
+                                    >
+                                        "PvP"
+                                    </button>
+                                    <button
+                                        class=move || if visual_filter.get() == "fx" { "glass btn sm primary" } else { "glass btn sm ghost" }
+                                        type="button"
+                                        on:click=move |_| set_visual_filter.set("fx".to_string())
+                                    >
+                                        "FX / HUD"
+                                    </button>
+                                </div>
+                            })}
+                        </div>
+                        {move || {
+                            let ldr = new_loader.get();
+                            let mc = new_mc.get();
+                            if ldr == "vanilla" {
+                                return view! {
+                                    <div class="muted" style="font-size:12px">
+                                        {move || ctx.tr(
+                                            "Переключи загрузчик на Fabric, Forge или NeoForge — подберём бесплатные визуалы под выбранную версию. Файлы скачиваются с Modrinth и не занимают место в лаунчере.",
+                                            "Switch loader to Fabric, Forge, or NeoForge to browse compatible visuals. Mods are downloaded on demand from Modrinth with zero launcher bloat."
+                                        )}
+                                    </div>
+                                }.into_any();
+                            }
+                            let flt = visual_filter.get();
+                            let items: Vec<VisualEntry> = filter_visuals(&visuals_catalog.get(), &ldr, &mc)
+                                .into_iter()
+                                .filter(|e| flt == "all" || e.category == flt)
+                                .collect();
+                            let cur_sel = new_visual_id.get();
+                            view! {
+                                <div class="visuals-grid">
+                                    <button
+                                        type="button"
+                                        class=if cur_sel.is_empty() { "visual-card selected" } else { "visual-card" }
+                                        on:click=move |_| set_new_visual_id.set(String::new())
+                                    >
+                                        <div class="visual-icon-fallback">"—"</div>
+                                        <div class="visual-meta">
+                                            <div class="visual-title">{move || ctx.tr("Без визуала", "No visual")}</div>
+                                            <div class="visual-desc">{move || ctx.tr("Чистая сборка (только встроенный OpenOptimize при поддержке).", "Clean instance (bundled OpenOptimize only if supported).")}</div>
+                                        </div>
+                                    </button>
+                                    {items.into_iter().map(|entry| {
+                                        let eid = entry.id.clone();
+                                        let is_sel = cur_sel == eid;
+                                        let name_c = entry.name.clone();
+                                        let initials: String = entry.name.chars().take(2).collect();
+                                        let desc = if ctx.is_en() { entry.description_en.clone() } else { entry.description_ru.clone() };
+                                        let cat_label = if entry.category == "suite" { "PvP" } else { "FX" };
+                                        let dl_label = format_downloads(entry.downloads);
+                                        let oss = entry.open_source;
+                                        let icon = entry.icon_url.clone();
+                                        view! {
+                                            <button
+                                                type="button"
+                                                class=if is_sel { "visual-card selected" } else { "visual-card" }
+                                                on:click=move |_| set_new_visual_id.set(eid.clone())
+                                            >
+                                                {match icon {
+                                                    Some(url) => view! { <img class="visual-icon" src=url alt=name_c.clone() loading="lazy" /> }.into_any(),
+                                                    None => view! { <div class="visual-icon-fallback">{initials}</div> }.into_any(),
+                                                }}
+                                                <div class="visual-meta">
+                                                    <div class="row" style="gap:5px;flex-wrap:wrap">
+                                                        <span class="visual-title">{entry.name.clone()}</span>
+                                                        <span class="chip mini">{cat_label}</span>
+                                                        {oss.then(|| view! { <span class="chip mini ok">"OSS"</span> })}
+                                                        <span class="chip mini">{dl_label}</span>
+                                                    </div>
+                                                    <div class="visual-desc">{desc}</div>
+                                                </div>
+                                            </button>
+                                        }
+                                    }).collect_view()}
+                                </div>
+                            }.into_any()
+                        }}
+                        <div class="muted" style="font-size:11.5px">
+                            {move || ctx.tr(
+                                "Визуалы не вшиваются в лаунчер — скачиваются напрямую с Modrinth (SHA-512 проверка + автоподбор зависимостей).",
+                                "Visuals are not bundled in the installer — downloaded on demand from Modrinth (SHA-512 verified + auto dependencies)."
+                            )}
+                        </div>
+                    </div>
                     <div class="row-between">
                         <span class="muted">"Файлы будут в instances/<slug>/"</span>
                         <button class="glass btn primary" type="submit" disabled=move || creating.get()>
@@ -509,6 +802,28 @@ pub fn VersionsView() -> impl IntoView {
                             on:input=move |ev| set_edit_ram.set(event_target_value(&ev))
                         />
                     </div>
+                    {(!inst.loader.eq_ignore_ascii_case("vanilla")).then(|| {
+                        let inst_ldr = inst.loader.clone();
+                        let inst_mc = inst.mc_version.clone();
+                        view! {
+                            <div class="field">
+                                <label class="label">"VISUALS"</label>
+                                <select
+                                    class="select"
+                                    prop:value=move || edit_visual_id.get()
+                                    on:change=move |ev| set_edit_visual_id.set(event_target_value(&ev))
+                                >
+                                    <option value="">{move || ctx.tr("Без визуала", "No visual")}</option>
+                                    {move || filter_visuals(&visuals_catalog.get(), &inst_ldr, &inst_mc).into_iter().map(|v| {
+                                        let lbl = format!("{} ({})", v.name, format_downloads(v.downloads));
+                                        let vid_opt = v.id.clone();
+                                        let vid_sel = v.id.clone();
+                                        view! { <option value=vid_opt prop:selected=move || edit_visual_id.get() == vid_sel>{lbl}</option> }
+                                    }).collect_view()}
+                                </select>
+                            </div>
+                        }
+                    })}
                     {has_bundled_openoptimize(&inst.loader, &inst.mc_version).then(|| {
                         let target_id_opt = inst.id.clone();
                         view! {

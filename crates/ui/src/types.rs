@@ -88,6 +88,8 @@ pub struct InstanceConfig {
     #[serde(default)]
     pub optimized: bool,
     #[serde(default)]
+    pub visual_id: Option<String>,
+    #[serde(default)]
     pub created_at: String,
     #[serde(default)]
     pub last_played: Option<String>,
@@ -314,4 +316,30 @@ pub struct OpenOptimizeProfileSource {
     pub path: String,
     pub has_welcomed: bool,
     pub modified_ts: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct VisualEntry {
+    pub id: String,
+    pub name: String,
+    pub provider: String,
+    pub project_id: String,
+    pub slug: String,
+    pub category: String,
+    pub license: String,
+    #[serde(default)]
+    pub source_url: Option<String>,
+    #[serde(default)]
+    pub icon_url: Option<String>,
+    pub web_url: String,
+    #[serde(default)]
+    pub downloads: u64,
+    #[serde(default)]
+    pub open_source: bool,
+    pub description_ru: String,
+    pub description_en: String,
+    #[serde(default)]
+    pub conflicts_with_openoptimize: bool,
+    #[serde(default)]
+    pub support: std::collections::HashMap<String, Vec<String>>,
 }
