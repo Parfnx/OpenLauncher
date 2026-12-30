@@ -50,6 +50,8 @@ pub struct InstanceConfig {
     #[serde(default)]
     pub optimized: bool,
     #[serde(default)]
+    pub visual_id: Option<String>,
+    #[serde(default)]
     pub created_at: String,
     #[serde(default)]
     pub last_played: Option<String>,
@@ -237,6 +239,7 @@ pub fn create_instance(
         max_ram_mb_override: None,
         extra_jvm_args_override: None,
         optimized: false,
+        visual_id: None,
         created_at: chrono::Utc::now().to_rfc3339(),
         last_played: None,
     };

@@ -9,6 +9,7 @@ pub mod meta;
 pub mod modpack;
 pub mod openoptimize_bundle;
 pub mod skins;
+pub mod visuals;
 
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
